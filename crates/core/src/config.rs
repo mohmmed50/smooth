@@ -97,6 +97,8 @@ pub enum Island {
     Apps,
     Memory,
     Cpu,
+    CpuTemp,
+    GpuTemp,
     Disk,
     Network,
     Ai,
@@ -114,6 +116,8 @@ impl Island {
         Island::Apps,
         Island::Memory,
         Island::Cpu,
+        Island::CpuTemp,
+        Island::GpuTemp,
         Island::Disk,
         Island::Network,
         Island::Ai,
@@ -488,6 +492,14 @@ mod tests {
         let saved = Config::parse(&toml::to_string_pretty(&c).unwrap());
         assert!(saved.bar.middle_click_closes);
         assert!(!saved.bar.magnify);
+    }
+
+    #[test]
+    fn temperature_islands_are_chosen_one_by_one() {
+        let c = Config::parse("[bar]\norder = [\"status\", \"pill\", \"apps\", \"cpu-temp\"]");
+        assert!(c.bar.order.contains(&Island::CpuTemp));
+        assert!(!c.bar.order.contains(&Island::Cpu) && !c.bar.order.contains(&Island::GpuTemp));
+        assert_eq!(Config::parse(&toml::to_string_pretty(&c).unwrap()).bar.order, c.bar.order);
     }
 
     #[test]

@@ -27,7 +27,7 @@ pub fn size(st: &State, ctx: Ctx, w: &What) -> (f32, f32) {
             (cols * 236.0 + 20.0, (n.div_ceil(4) as f32 * 176.0 + 20.0 + keys).min(max))
         }
         What::Widget(i) => match i {
-            Island::Memory | Island::Cpu => (340.0, PAD * 2.0 + 30.0 + 92.0 + 34.0 + TOP as f32 * 38.0),
+            Island::Memory | Island::Cpu | Island::CpuTemp | Island::GpuTemp => (340.0, PAD * 2.0 + 30.0 + 92.0 + 34.0 + TOP as f32 * 38.0),
             Island::Network => (340.0, PAD * 2.0 + 30.0 + 150.0 + 66.0),
             Island::Disk => (330.0, PAD * 2.0 + 34.0 + st.stats.disks.len().max(1) as f32 * 72.0 + 40.0),
             Island::Ai => (404.0, (PAD * 2.0 + 34.0 + if plans(st).next().is_none() { 210.0 } else { plans_height(st) - 10.0 }).min(max).min(620.0)),
@@ -75,7 +75,7 @@ pub fn draw(ui: &mut Ui, w: &What) {
             big(ui, &mut a, v, tr("in use"));
             top(ui, a, true);
         }
-        Island::Cpu => {
+        Island::Cpu | Island::CpuTemp | Island::GpuTemp => {
             title(ui, &mut a, tr("Processor"), &temperatures(st.stats.temperatures));
             let mut r = a.cut_top(80.0);
             a.cut_top(12.0);

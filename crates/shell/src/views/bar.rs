@@ -90,7 +90,9 @@ fn detail(st: &State, i: Island) -> String {
     let s = &st.stats;
     match i {
         Island::Memory if s.mem_total > 0 => format!("{}, {}", percent(s.mem_used as f32 / s.mem_total as f32), bytes(s.mem_used)),
-        Island::Cpu => [percent(s.cpu), temperatures(s.temperatures)].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · "),
+        Island::Cpu => percent(s.cpu),
+        Island::CpuTemp => heat(s.temperatures.cpu),
+        Island::GpuTemp => heat(s.temperatures.gpu),
         Island::Disk => s.disks.first().map_or(String::new(), |d| match st.cfg.bar.disk {
             DiskShows::Free => format!("{}: {}", d.letter, tr("{} free").replace("{}", &bytes(d.free))),
             DiskShows::Activity => format!("{}: {}", d.letter, tr("{} active").replace("{}", &percent(d.busy))),
@@ -133,6 +135,8 @@ fn whole(st: &State, i: Island) -> Option<(String, Act)> {
         }),
         Island::Memory => w("Memory"),
         Island::Cpu => w("Processor"),
+        Island::CpuTemp => w("CPU temperature"),
+        Island::GpuTemp => w("GPU temperature"),
         Island::Disk => w("Disks"),
         Island::Network => w("Network"),
         Island::Ai => w("AI limits"),
@@ -153,6 +157,11 @@ fn on_bar(st: &State) -> impl Iterator<Item = (&smooth_core::usage::Plan, smooth
 /// Keep a missing sensor out of the label, including on hardware with no supported sensors.
 pub fn temperatures(t: smooth_platform::stats::Temperatures) -> String {
     [(tr("CPU {}"), t.cpu), (tr("GPU {}"), t.gpu)].into_iter().filter_map(|(label, value)| Some(label.replace("{}", &format!("{} °C", value?)))).collect::<Vec<_>>().join(" · ")
+}
+
+/// The island stays in place without a sensor, so that it can still be found and removed.
+fn heat(t: Option<i16>) -> String {
+    t.map_or("–".into(), |t| format!("{t} °C"))
 }
 
 pub fn percent(v: f32) -> String {
@@ -350,12 +359,11 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                 }
                 ui.p.chart(rect(r.x, 11.0, r.w, r.h - 22.0), &h[h.len() - 30..], 1.6, load_color(&c, v), true);
             });
-            for (label, reading) in [(tr("CPU {}"), st.stats.temperatures.cpu), (tr("GPU {}"), st.stats.temperatures.gpu)] {
-                if let Some(value) = reading {
-                    f.gap(8.0);
-                    f.sized(&label.replace("{}", &format!("{value} °C")), &label.replace("{}", "88 °C"), 12.0, 500, c.dim);
-                }
-            }
+        }
+        Island::CpuTemp | Island::GpuTemp => {
+            let t = st.stats.temperatures;
+            let (label, reading) = if i == Island::CpuTemp { (tr("CPU {}"), t.cpu) } else { (tr("GPU {}"), t.gpu) };
+            f.sized(&label.replace("{}", &heat(reading)), &label.replace("{}", "88 °C"), 13.0, 600, c.text);
         }
         Island::Disk => {
             let d = st.stats.disks.first().cloned().unwrap_or_default();

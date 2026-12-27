@@ -1,3 +1,14 @@
+> **This is a modified version of [fursonek/smooth](https://github.com/fursonek/smooth)**, changed since 27 December 2026 and under the same GPL-3.0 licence.
+>
+> **What is different**
+> - Two islands of their own, **CPU temperature** and **GPU temperature**. Switch each on or off in *Settings → Islands*; the processor island shows only the load.
+> - The CPU temperature is read from [Core Temp](https://www.alcpu.com/CoreTemp/) (or HWiNFO with shared memory on), which has to be running. The GPU temperature comes from Windows itself and needs no other program. Without a reading the island shows “–”.
+> - Updates come from [this fork's releases](https://github.com/mohmmed50/smooth/releases), not from the original, so an update keeps the islands.
+>
+> Reading the sensors is the work of [yirock7](https://github.com/yirock7) in [fursonek/smooth#760](https://github.com/fursonek/smooth/pull/760); this fork gives each temperature its own island.
+>
+> **To update:** press *Sync fork* on GitHub. If the original has a new version, it is built and published here, and Smooth offers it.
+
 <p align="center"><img src="docs/images/banner.webp" width="100%" alt="The bar over three wallpapers: its glass takes their colours while the pill shows music, a message and the volume"></p>
 <h1 align="center">Smooth</h1>
 <p align="center">A shell for Windows 11: a floating bar of glass islands, and one pill that grows into whatever you need.</p>

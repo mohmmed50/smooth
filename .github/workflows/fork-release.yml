@@ -1,0 +1,73 @@
+# Only in this fork. "Sync fork" on GitHub brings in the original's changes; when they carry a new version,
+# this builds it with the temperature islands and publishes it, and Smooth offers it as an update.
+name: fork-release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency: fork-release
+
+jobs:
+  build:
+    if: github.repository != 'fursonek/smooth'
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      new: ${{ steps.version.outputs.new }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Is this version out already?
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="$(sed -n 's/^version = "\(.*\)"\r\{0,1\}$/\1/p' Cargo.toml | head -1)"
+          [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tags="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name')"
+          echo "tag=v$v" >> "$GITHUB_OUTPUT"
+          if grep -qxF "v$v" <<< "$tags"; then echo "new=false"; else echo "new=true"; fi >> "$GITHUB_OUTPUT"
+          mkdir out
+          { echo "Smooth $v with separate CPU and GPU temperature islands."; echo; awk -v v="$v" '/^## /{on = ($2 == v)} on && !/^## /' CHANGELOG.md; } > out/notes.md
+      - if: steps.version.outputs.new == 'true'
+        run: |
+          rustup update stable --no-self-update && rustup default stable
+          cargo test --workspace --locked
+          cargo build --release --locked -p smooth-shell
+          cp target/release/smooth.exe out
+          cd out && sha256sum -t smooth.exe > SHA256SUMS.txt
+      - if: steps.version.outputs.new == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: out
+          if-no-files-found: error
+
+  # Only this may write, and it runs none of the code that was built.
+  publish:
+    needs: build
+    if: needs.build.outputs.new == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+          path: out
+      - run: sha256sum --check --strict SHA256SUMS.txt
+        working-directory: out
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.build.outputs.tag }}
+        run: gh release create "$TAG" out/smooth.exe out/SHA256SUMS.txt --target "$GITHUB_SHA" --title "Smooth ${TAG#v} + temperatures" --notes-file out/notes.md
